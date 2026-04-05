@@ -1,0 +1,2288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>图形化C编译器 - 类Scratch编程环境</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/blockly/10.4.0/blockly_compressed.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/blockly/10.4.0/blocks_compressed.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/blockly/10.4.0/javascript_compressed.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/blockly/10.4.0/msg/zh-hans.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/monokai.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Roboto', Arial, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-color: #f5f5f5;
+      color: #333;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+    
+    body.dark-theme {
+      background-color: #1e1e1e;
+      color: #e0e0e0;
+    }
+    
+    header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 15px;
+      text-align: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    header h1 {
+      font-size: 24px;
+      font-weight: 500;
+    }
+    
+    .main-container {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    
+    .left-panel {
+      width: 35%;
+      background-color: #ffffff;
+      border-right: 1px solid #e0e0e0;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.3s ease, border-color 0.3s ease;
+    }
+    
+    body.dark-theme .left-panel {
+      background-color: #252526;
+      border-right: 1px solid #444444;
+    }
+    
+    .panel-header {
+      padding: 10px 15px;
+      background-color: #f8f9fa;
+      border-bottom: 1px solid #e0e0e0;
+      font-weight: 500;
+      font-size: 14px;
+      color: #555;
+      transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+    }
+    
+    body.dark-theme .panel-header {
+      background-color: #333333;
+      border-bottom: 1px solid #444444;
+      color: #e0e0e0;
+    }
+    
+    #blocklyDiv {
+      flex: 1;
+      width: 100%;
+    }
+    
+    .right-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background-color: #ffffff;
+      transition: background-color 0.3s ease;
+    }
+    
+    body.dark-theme .right-panel {
+      background-color: #252526;
+    }
+    
+    .code-editor {
+      flex: 1;
+      padding: 15px;
+      position: relative;
+    }
+    
+    .CodeMirror {
+      height: 100%;
+      font-size: 14px;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      font-family: 'Consolas', 'Monaco', monospace;
+    }
+    
+    .controls {
+      padding: 15px;
+      background-color: #f8f9fa;
+      border-top: 1px solid #e0e0e0;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      transition: background-color 0.3s ease, border-color 0.3s ease;
+    }
+    
+    body.dark-theme .controls {
+      background-color: #333333;
+      border-top: 1px solid #444444;
+    }
+    
+    .controls button {
+      padding: 10px 20px;
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background-color 0.2s;
+    }
+    
+    .controls button:hover {
+      background-color: #45a049;
+    }
+    
+    .controls button:disabled {
+      background-color: #cccccc;
+      cursor: not-allowed;
+    }
+    
+    .header-selector {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-right: auto;
+    }
+    
+    .header-selector label {
+      font-size: 14px;
+      color: #555;
+      transition: color 0.3s ease;
+    }
+    
+    body.dark-theme .header-selector label {
+      color: #e0e0e0;
+    }
+    
+    .header-selector select {
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+      background-color: white;
+      color: #333;
+      transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+    }
+    
+    body.dark-theme .header-selector select {
+      background-color: #252526;
+      color: #e0e0e0;
+      border: 1px solid #444444;
+    }
+    
+    .example-projects {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-right: auto;
+    }
+    
+    .example-projects label {
+      font-size: 14px;
+      color: #555;
+      transition: color 0.3s ease;
+    }
+    
+    body.dark-theme .example-projects label {
+      color: #e0e0e0;
+    }
+    
+    .example-projects select {
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+      background-color: white;
+      color: #333;
+      transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+    }
+    
+    body.dark-theme .example-projects select {
+      background-color: #252526;
+      color: #e0e0e0;
+      border: 1px solid #444444;
+    }
+    
+    .output {
+      height: 200px;
+      background-color: #1e1e1e;
+      color: #00ff00;
+      padding: 15px;
+      overflow-y: auto;
+      font-family: 'Consolas', 'Monaco', monospace;
+      font-size: 13px;
+      border-top: 1px solid #e0e0e0;
+    }
+    
+    .status-indicator {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 8px;
+    }
+    
+    .status-running {
+      background-color: #ff9800;
+      animation: pulse 1s infinite;
+    }
+    
+    .status-success {
+      background-color: #4caf50;
+    }
+    
+    .status-error {
+      background-color: #f44336;
+    }
+    
+    @keyframes pulse {
+      0% { opacity: 1; }
+      50% { opacity: 0.5; }
+      100% { opacity: 1; }
+    }
+    
+    .output pre {
+      margin: 5px 0;
+      white-space: pre-wrap;
+    }
+    
+    .keyboard-shortcuts {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      font-size: 12px;
+      color: #666;
+      background-color: rgba(255,255,255,0.8);
+      padding: 5px 10px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <h1 id="headerTitle">图形化C编译器 - 类Scratch编程环境</h1>
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <button id="themeToggle" style="padding: 8px 16px; background-color: #2196F3; color: white; border: none; border-radius: 4px; cursor: pointer;">🌙</button>
+        <button id="languageToggle" style="padding: 8px 16px; background-color: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer;">English</button>
+      </div>
+    </div>
+  </header>
+  
+  <div class="main-container">
+    <div class="left-panel">
+      <div class="panel-header">图形化编程区</div>
+      <div class="search-container" style="padding: 10px; border-bottom: 1px solid #e0e0e0;">
+        <input type="text" id="blockSearch" placeholder="搜索积木..." style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+      </div>
+      <div id="blocklyDiv"></div>
+    </div>
+    
+    <div class="right-panel">
+      <div class="code-editor">
+        <textarea id="codeEditor"></textarea>
+        <div class="keyboard-shortcuts">
+          Ctrl+Enter: 编译运行 | Ctrl+S: 保存项目
+        </div>
+      </div>
+      
+      <div class="controls">
+        <div class="header-selector">
+          <label>头文件:</label>
+          <select id="headerSelector">
+            <option value="stdio.h">stdio.h (标准输入输出)</option>
+            <option value="stdlib.h">stdlib.h (标准库)</option>
+            <option value="math.h">math.h (数学函数)</option>
+            <option value="string.h">string.h (字符串操作)</option>
+            <option value="time.h">time.h (时间函数)</option>
+            <option value="stdlib.h,stdio.h,math.h,string.h,time.h">全部包含</option>
+          </select>
+        </div>
+        <div class="example-projects">
+          <label>示例项目:</label>
+          <select id="exampleSelector">
+            <option value="">选择示例项目</option>
+            <option value="hello">Hello World</option>
+            <option value="circle">计算圆面积</option>
+            <option value="guess">猜数字游戏</option>
+          </select>
+        </div>
+        <div class="gcc-path-config" style="margin-top: 15px;">
+          <label>GCC路径:</label>
+          <input type="text" id="gccPath" placeholder="例如: C:\\MinGW\\bin\\gcc.exe" style="width: 100%; padding: 8px; margin-top: 5px; border: 1px solid #ddd; border-radius: 4px;">
+          <button id="saveGccPath" style="margin-top: 10px; padding: 8px 16px; background-color: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer;">保存路径</button>
+        </div>
+        <button id="generateCode">生成代码</button>
+        <button id="compileRun">编译运行</button>
+        <button id="saveProject">保存项目</button>
+        <button id="loadProject">加载项目</button>
+      </div>
+      
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h3 style="margin: 0;">输出</h3>
+        <button id="clearOutput" style="padding: 5px 10px; background-color: #f44336; color: white; border: none; border-radius: 4px; cursor: pointer;">清空</button>
+      </div>
+      <div class="output" id="output">
+        <div>欢迎使用图形化C编译器！</div>
+        <div>1. 在左侧拖放积木块构建程序</div>
+        <div>2. 选择需要的头文件</div>
+        <div>3. 点击「生成代码」查看C代码</div>
+        <div>4. 点击「编译运行」执行程序</div>
+      </div>
+      
+      <div class="input-panel" id="inputPanel" style="display: none;">
+        <div class="panel-header">程序输入</div>
+        <div style="padding: 15px;">
+          <p style="margin-bottom: 10px;">程序需要输入，请在下方输入数据：</p>
+          <input type="text" id="userInput" style="width: 100%; padding: 10px; font-family: 'Consolas', 'Monaco', monospace; font-size: 14px; border: 1px solid #ddd; border-radius: 4px;">
+          <div style="margin-top: 10px; display: flex; gap: 10px; justify-content: flex-end;">
+            <button id="cancelInput" style="padding: 8px 16px; background-color: #f44336; color: white; border: none; border-radius: 4px; cursor: pointer;">取消</button>
+            <button id="submitInput" style="padding: 8px 16px; background-color: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer;">提交</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <script>
+    // 积木块定义... (省略部分代码以保持文件大小合理)
+    
+    // 主函数块
+    Blockly.Blocks['c_main'] = {
+      init: function() {
+        this.appendDummyInput().appendField('主函数 main()');
+        this.appendStatementInput('BODY').setCheck(null);
+        this.setColour(210);
+        this.setTooltip('程序入口函数');
+      }
+    };
+    Blockly.JavaScript['c_main'] = function(block) {
+      var body = Blockly.JavaScript.statementToCode(block, 'BODY');
+      return 'int main() {\n' + body + '    return 0;\n}\n';
+    };
+
+    // 变量声明
+    Blockly.Blocks['c_var_declare'] = {
+      init: function() {
+        this.appendDummyInput()
+            .appendField('声明')
+            .appendField(new Blockly.FieldDropdown([['int','int'], ['float','float'], ['double','double'], ['char','char'], ['long','long'], ['short','short'], ['unsigned','unsigned'], ['bool','bool']]), 'TYPE')
+            .appendField(new Blockly.FieldTextInput('x'), 'NAME')
+            .appendField('=');
+        this.appendValueInput('VALUE').setCheck(['Number', 'c_expression', 'c_string']);
+        this.appendDummyInput().appendField(';');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(330);
+        this.setTooltip('声明变量并赋值');
+      }
+    };
+    Blockly.JavaScript['c_var_declare'] = function(block) {
+      var type = block.getFieldValue('TYPE');
+      var name = block.getFieldValue('NAME');
+      var value = Blockly.JavaScript.valueToCode(block, 'VALUE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return '    ' + type + ' ' + name + ' = ' + value + ';\n';
+    };
+
+    // 变量赋值
+    Blockly.Blocks['c_var_set'] = {
+      init: function() {
+        this.appendDummyInput().appendField(new Blockly.FieldTextInput('x'), 'NAME').appendField('=');
+        this.appendValueInput('VALUE').setCheck(['Number', 'c_expression', 'c_string']);
+        this.appendDummyInput().appendField(';');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(330);
+        this.setTooltip('变量赋值');
+      }
+    };
+    Blockly.JavaScript['c_var_set'] = function(block) {
+      var name = block.getFieldValue('NAME');
+      var value = Blockly.JavaScript.valueToCode(block, 'VALUE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return '    ' + name + ' = ' + value + ';\n';
+    };
+
+    // 获取变量值
+    Blockly.Blocks['c_var_get'] = {
+      init: function() {
+        this.appendDummyInput().appendField(new Blockly.FieldTextInput('x'), 'NAME');
+        this.setOutput(true, ['Number', 'c_expression', 'c_string']);
+        this.setColour(330);
+        this.setTooltip('获取变量值');
+      }
+    };
+    Blockly.JavaScript['c_var_get'] = function(block) {
+      var name = block.getFieldValue('NAME');
+      return [name, Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    // 数字常量
+    Blockly.Blocks['c_number'] = {
+      init: function() {
+        this.appendDummyInput().appendField(new Blockly.FieldNumber(0), 'NUM');
+        this.setOutput(true, 'Number');
+        this.setColour(230);
+        this.setTooltip('数字');
+      }
+    };
+    Blockly.JavaScript['c_number'] = function(block) {
+      var num = block.getFieldValue('NUM');
+      return [num, Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    // 字符串常量
+    Blockly.Blocks['c_string'] = {
+      init: function() {
+        this.appendDummyInput().appendField('"').appendField(new Blockly.FieldTextInput('Hello'), 'TEXT').appendField('"');
+        this.setOutput(true, 'c_string');
+        this.setColour(230);
+        this.setTooltip('字符串');
+      }
+    };
+    Blockly.JavaScript['c_string'] = function(block) {
+      var text = block.getFieldValue('TEXT');
+      return ['"' + text + '"', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    // 字符常量
+    Blockly.Blocks['c_char'] = {
+      init: function() {
+        this.appendDummyInput().appendField("'").appendField(new Blockly.FieldTextInput('A'), 'CHAR').appendField("'");
+        this.setOutput(true, 'c_expression');
+        this.setColour(230);
+        this.setTooltip('字符');
+      }
+    };
+    Blockly.JavaScript['c_char'] = function(block) {
+      var char = block.getFieldValue('CHAR');
+      return ["'" + char + "'", Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    // 算术运算
+    Blockly.Blocks['c_arithmetic'] = {
+      init: function() {
+        this.appendValueInput('A').setCheck(['Number', 'c_expression']);
+        this.appendDummyInput()
+            .appendField(new Blockly.FieldDropdown([['+','+'], ['-','-'], ['*','*'], ['/','/'], ['%','%']]), 'OP');
+        this.appendValueInput('B').setCheck(['Number', 'c_expression']);
+        this.setOutput(true, 'c_expression');
+        this.setColour(230);
+        this.setTooltip('算术运算');
+      }
+    };
+    Blockly.JavaScript['c_arithmetic'] = function(block) {
+      var a = Blockly.JavaScript.valueToCode(block, 'A', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var op = block.getFieldValue('OP');
+      var b = Blockly.JavaScript.valueToCode(block, 'B', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['(' + a + ' ' + op + ' ' + b + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    // 比较运算
+    Blockly.Blocks['c_compare'] = {
+      init: function() {
+        this.appendValueInput('A').setCheck(['Number', 'c_expression', 'c_string']);
+        this.appendDummyInput()
+            .appendField(new Blockly.FieldDropdown([['==','=='], ['!=','!='], ['<','<'], ['<=','<='], ['>','>'], ['>=','>=']]), 'OP');
+        this.appendValueInput('B').setCheck(['Number', 'c_expression', 'c_string']);
+        this.setOutput(true, 'Boolean');
+        this.setColour(210);
+        this.setTooltip('比较运算');
+      }
+    };
+    Blockly.JavaScript['c_compare'] = function(block) {
+      var a = Blockly.JavaScript.valueToCode(block, 'A', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var op = block.getFieldValue('OP');
+      var b = Blockly.JavaScript.valueToCode(block, 'B', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['(' + a + ' ' + op + ' ' + b + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    // 逻辑运算
+    Blockly.Blocks['c_logic'] = {
+      init: function() {
+        this.appendValueInput('A').setCheck('Boolean');
+        this.appendDummyInput()
+            .appendField(new Blockly.FieldDropdown([['&& (且)','&&'], ['|| (或)','||']]), 'OP');
+        this.appendValueInput('B').setCheck('Boolean');
+        this.setOutput(true, 'Boolean');
+        this.setColour(210);
+        this.setTooltip('逻辑运算');
+      }
+    };
+    Blockly.JavaScript['c_logic'] = function(block) {
+      var a = Blockly.JavaScript.valueToCode(block, 'A', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var op = block.getFieldValue('OP');
+      var b = Blockly.JavaScript.valueToCode(block, 'B', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['(' + a + ' ' + op + ' ' + b + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    // 逻辑非
+    Blockly.Blocks['c_not'] = {
+      init: function() {
+        this.appendDummyInput().appendField('!');
+        this.appendValueInput('VALUE').setCheck('Boolean');
+        this.setOutput(true, 'Boolean');
+        this.setColour(210);
+        this.setTooltip('逻辑非');
+      }
+    };
+    Blockly.JavaScript['c_not'] = function(block) {
+      var value = Blockly.JavaScript.valueToCode(block, 'VALUE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['(!' + value + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    // printf输出
+    Blockly.Blocks['c_printf'] = {
+      init: function() {
+        this.appendDummyInput().appendField('输出');
+        this.appendValueInput('VALUE').setCheck(['Number', 'c_expression', 'c_string', 'c_char']);
+        this.appendDummyInput()
+            .appendField('格式:')
+            .appendField(new Blockly.FieldDropdown([['%d (整数)','%d'], ['%f (小数)','%f'], ['%c (字符)','%c'], ['%s (字符串)','%s']]), 'FORMAT');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(160);
+        this.setTooltip('格式化输出');
+      }
+    };
+    Blockly.JavaScript['c_printf'] = function(block) {
+      var value = Blockly.JavaScript.valueToCode(block, 'VALUE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var format = block.getFieldValue('FORMAT');
+      return '    printf("' + format + '\\n", ' + value + ');\n';
+    };
+
+    // printf输出字符串
+    Blockly.Blocks['c_printf_str'] = {
+      init: function() {
+        this.appendDummyInput()
+            .appendField('输出文字')
+            .appendField(new Blockly.FieldTextInput('Hello World'), 'TEXT');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(160);
+        this.setTooltip('输出字符串');
+      }
+    };
+    Blockly.JavaScript['c_printf_str'] = function(block) {
+      var text = block.getFieldValue('TEXT');
+      return '    printf("' + text + '\\n");\n';
+    };
+
+    // scanf输入
+    Blockly.Blocks['c_scanf'] = {
+      init: function() {
+        this.appendDummyInput()
+            .appendField('输入')
+            .appendField(new Blockly.FieldDropdown([['%d (整数)','%d'], ['%f (小数)','%f'], ['%c (字符)','%c'], ['%s (字符串)','%s']]), 'FORMAT')
+            .appendField('存入变量:')
+            .appendField(new Blockly.FieldTextInput('x'), 'NAME');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(160);
+        this.setTooltip('从键盘输入');
+      }
+    };
+    Blockly.JavaScript['c_scanf'] = function(block) {
+      var format = block.getFieldValue('FORMAT');
+      var name = block.getFieldValue('NAME');
+      return '    scanf("' + format + '", &' + name + ');\n';
+    };
+
+    // if语句
+    Blockly.Blocks['c_if'] = {
+      init: function() {
+        this.appendValueInput('CONDITION').setCheck('Boolean').appendField('如果');
+        this.appendStatementInput('DO').setCheck(null).appendField('执行');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(210);
+        this.setTooltip('条件判断');
+      }
+    };
+    Blockly.JavaScript['c_if'] = function(block) {
+      var condition = Blockly.JavaScript.valueToCode(block, 'CONDITION', Blockly.JavaScript.ORDER_NONE) || '0';
+      var doCode = Blockly.JavaScript.statementToCode(block, 'DO');
+      return '    if (' + condition + ') {\n' + doCode + '    }\n';
+    };
+
+    // if-else语句
+    Blockly.Blocks['c_if_else'] = {
+      init: function() {
+        this.appendValueInput('CONDITION').setCheck('Boolean').appendField('如果');
+        this.appendStatementInput('DO').setCheck(null).appendField('执行');
+        this.appendDummyInput().appendField('否则');
+        this.appendStatementInput('ELSE').setCheck(null).appendField('执行');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(210);
+        this.setTooltip('条件判断-否则');
+      }
+    };
+    Blockly.JavaScript['c_if_else'] = function(block) {
+      var condition = Blockly.JavaScript.valueToCode(block, 'CONDITION', Blockly.JavaScript.ORDER_NONE) || '0';
+      var doCode = Blockly.JavaScript.statementToCode(block, 'DO');
+      var elseCode = Blockly.JavaScript.statementToCode(block, 'ELSE');
+      return '    if (' + condition + ') {\n' + doCode + '    } else {\n' + elseCode + '    }\n';
+    };
+
+    // for循环
+    Blockly.Blocks['c_for'] = {
+      init: function() {
+        this.appendDummyInput().appendField('循环 for');
+        this.appendDummyInput().appendField('变量:').appendField(new Blockly.FieldTextInput('i'), 'VAR');
+        this.appendValueInput('START').setCheck('Number').appendField('从');
+        this.appendValueInput('END').setCheck('Number').appendField('到');
+        this.appendValueInput('STEP').setCheck('Number').appendField('步长');
+        this.appendStatementInput('DO').setCheck(null).appendField('执行');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(120);
+        this.setTooltip('for循环');
+      }
+    };
+    Blockly.JavaScript['c_for'] = function(block) {
+      var varName = block.getFieldValue('VAR');
+      var start = Blockly.JavaScript.valueToCode(block, 'START', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var end = Blockly.JavaScript.valueToCode(block, 'END', Blockly.JavaScript.ORDER_ATOMIC) || '10';
+      var step = Blockly.JavaScript.valueToCode(block, 'STEP', Blockly.JavaScript.ORDER_ATOMIC) || '1';
+      var doCode = Blockly.JavaScript.statementToCode(block, 'DO');
+      var code = '    for (int ' + varName + ' = ' + start + '; ' + varName + ' <= ' + end + '; ' + varName + ' += ' + step + ') {\n';
+      code += doCode;
+      code += '    }\n';
+      return code;
+    };
+
+    // while循环
+    Blockly.Blocks['c_while'] = {
+      init: function() {
+        this.appendValueInput('CONDITION').setCheck('Boolean').appendField('当条件');
+        this.appendStatementInput('DO').setCheck(null).appendField('执行');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(120);
+        this.setTooltip('while循环');
+      }
+    };
+    Blockly.JavaScript['c_while'] = function(block) {
+      var condition = Blockly.JavaScript.valueToCode(block, 'CONDITION', Blockly.JavaScript.ORDER_NONE) || '0';
+      var doCode = Blockly.JavaScript.statementToCode(block, 'DO');
+      return '    while (' + condition + ') {\n' + doCode + '    }\n';
+    };
+
+    // 数组声明
+    Blockly.Blocks['c_array_declare'] = {
+      init: function() {
+        this.appendDummyInput()
+            .appendField('声明数组')
+            .appendField(new Blockly.FieldDropdown([['int','int'], ['float','float'], ['char','char'], ['double','double']]), 'TYPE')
+            .appendField(new Blockly.FieldTextInput('arr'), 'NAME')
+            .appendField('[')
+            .appendField(new Blockly.FieldNumber(10), 'SIZE')
+            .appendField('];');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(280);
+        this.setTooltip('声明数组');
+      }
+    };
+    Blockly.JavaScript['c_array_declare'] = function(block) {
+      var type = block.getFieldValue('TYPE');
+      var name = block.getFieldValue('NAME');
+      var size = block.getFieldValue('SIZE');
+      return '    ' + type + ' ' + name + '[' + size + '];\n';
+    };
+
+    // 数组元素赋值
+    Blockly.Blocks['c_array_set'] = {
+      init: function() {
+        this.appendDummyInput().appendField('数组').appendField(new Blockly.FieldTextInput('arr'), 'NAME').appendField('[');
+        this.appendValueInput('INDEX').setCheck('Number');
+        this.appendDummyInput().appendField('] = ');
+        this.appendValueInput('VALUE').setCheck(['Number', 'c_expression', 'c_string', 'c_char']);
+        this.appendDummyInput().appendField(';');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(280);
+        this.setTooltip('设置数组元素');
+      }
+    };
+    Blockly.JavaScript['c_array_set'] = function(block) {
+      var name = block.getFieldValue('NAME');
+      var index = Blockly.JavaScript.valueToCode(block, 'INDEX', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var value = Blockly.JavaScript.valueToCode(block, 'VALUE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return '    ' + name + '[' + index + '] = ' + value + ';\n';
+    };
+
+    // 获取数组元素
+    Blockly.Blocks['c_array_get'] = {
+      init: function() {
+        this.appendDummyInput().appendField('数组').appendField(new Blockly.FieldTextInput('arr'), 'NAME').appendField('[');
+        this.appendValueInput('INDEX').setCheck('Number');
+        this.appendDummyInput().appendField(']');
+        this.setOutput(true, ['Number', 'c_expression', 'c_string', 'c_char']);
+        this.setColour(280);
+        this.setTooltip('获取数组元素');
+      }
+    };
+    Blockly.JavaScript['c_array_get'] = function(block) {
+      var name = block.getFieldValue('NAME');
+      var index = Blockly.JavaScript.valueToCode(block, 'INDEX', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return [name + '[' + index + ']', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    // 自增自减
+    Blockly.Blocks['c_increment'] = {
+      init: function() {
+        this.appendDummyInput()
+            .appendField(new Blockly.FieldTextInput('x'), 'NAME')
+            .appendField(new Blockly.FieldDropdown([['++','++'], ['--','--']]), 'OP');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(330);
+        this.setTooltip('自增/自减');
+      }
+    };
+    Blockly.JavaScript['c_increment'] = function(block) {
+      var name = block.getFieldValue('NAME');
+      var op = block.getFieldValue('OP');
+      return '    ' + name + op + ';\n';
+    };
+
+    // 复合赋值
+    Blockly.Blocks['c_compound_assign'] = {
+      init: function() {
+        this.appendDummyInput()
+            .appendField(new Blockly.FieldTextInput('x'), 'NAME')
+            .appendField(new Blockly.FieldDropdown([['+=','+='], ['-=', '-='], ['*=','*='], ['/=', '/='], ['%=', '%=']]), 'OP');
+        this.appendValueInput('VALUE').setCheck(['Number', 'c_expression']);
+        this.appendDummyInput().appendField(';');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(330);
+        this.setTooltip('复合赋值运算');
+      }
+    };
+    Blockly.JavaScript['c_compound_assign'] = function(block) {
+      var name = block.getFieldValue('NAME');
+      var op = block.getFieldValue('OP');
+      var value = Blockly.JavaScript.valueToCode(block, 'VALUE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return '    ' + name + ' ' + op + ' ' + value + ';\n';
+    };
+
+    // 注释
+    Blockly.Blocks['c_comment'] = {
+      init: function() {
+        this.appendDummyInput()
+            .appendField('// 注释:')
+            .appendField(new Blockly.FieldTextInput('这是一条注释'), 'TEXT');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(60);
+        this.setTooltip('代码注释');
+      }
+    };
+    Blockly.JavaScript['c_comment'] = function(block) {
+      var text = block.getFieldValue('TEXT');
+      return '    // ' + text + '\n';
+    };
+
+    // 数学函数
+    Blockly.Blocks['c_math_sqrt'] = {
+      init: function() {
+        this.appendValueInput('VALUE').setCheck(['Number', 'c_expression']).appendField('sqrt(');
+        this.appendDummyInput().appendField(')');
+        this.setOutput(true, 'c_expression');
+        this.setColour(230);
+        this.setTooltip('平方根');
+      }
+    };
+    Blockly.JavaScript['c_math_sqrt'] = function(block) {
+      var value = Blockly.JavaScript.valueToCode(block, 'VALUE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['sqrt(' + value + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_math_pow'] = {
+      init: function() {
+        this.appendValueInput('BASE').setCheck(['Number', 'c_expression']).appendField('pow(');
+        this.appendValueInput('EXP').setCheck(['Number', 'c_expression']).appendField(',');
+        this.appendDummyInput().appendField(')');
+        this.setOutput(true, 'c_expression');
+        this.setColour(230);
+        this.setTooltip('幂运算');
+      }
+    };
+    Blockly.JavaScript['c_math_pow'] = function(block) {
+      var base = Blockly.JavaScript.valueToCode(block, 'BASE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var exp = Blockly.JavaScript.valueToCode(block, 'EXP', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['pow(' + base + ', ' + exp + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_math_abs'] = {
+      init: function() {
+        this.appendValueInput('VALUE').setCheck(['Number', 'c_expression']).appendField('abs(');
+        this.appendDummyInput().appendField(')');
+        this.setOutput(true, 'c_expression');
+        this.setColour(230);
+        this.setTooltip('绝对值');
+      }
+    };
+    Blockly.JavaScript['c_math_abs'] = function(block) {
+      var value = Blockly.JavaScript.valueToCode(block, 'VALUE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['abs(' + value + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_math_sin'] = {
+      init: function() {
+        this.appendValueInput('VALUE').setCheck(['Number', 'c_expression']).appendField('sin(');
+        this.appendDummyInput().appendField(')');
+        this.setOutput(true, 'c_expression');
+        this.setColour(230);
+        this.setTooltip('正弦函数');
+      }
+    };
+    Blockly.JavaScript['c_math_sin'] = function(block) {
+      var value = Blockly.JavaScript.valueToCode(block, 'VALUE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['sin(' + value + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_math_cos'] = {
+      init: function() {
+        this.appendValueInput('VALUE').setCheck(['Number', 'c_expression']).appendField('cos(');
+        this.appendDummyInput().appendField(')');
+        this.setOutput(true, 'c_expression');
+        this.setColour(230);
+        this.setTooltip('余弦函数');
+      }
+    };
+    Blockly.JavaScript['c_math_cos'] = function(block) {
+      var value = Blockly.JavaScript.valueToCode(block, 'VALUE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['cos(' + value + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_math_tan'] = {
+      init: function() {
+        this.appendValueInput('VALUE').setCheck(['Number', 'c_expression']).appendField('tan(');
+        this.appendDummyInput().appendField(')');
+        this.setOutput(true, 'c_expression');
+        this.setColour(230);
+        this.setTooltip('正切函数');
+      }
+    };
+    Blockly.JavaScript['c_math_tan'] = function(block) {
+      var value = Blockly.JavaScript.valueToCode(block, 'VALUE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['tan(' + value + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    // 位运算
+    Blockly.Blocks['c_bit_and'] = {
+      init: function() {
+        this.appendValueInput('A').setCheck(['Number', 'c_expression']);
+        this.appendDummyInput().appendField('&');
+        this.appendValueInput('B').setCheck(['Number', 'c_expression']);
+        this.setOutput(true, 'c_expression');
+        this.setColour(210);
+        this.setTooltip('按位与');
+      }
+    };
+    Blockly.JavaScript['c_bit_and'] = function(block) {
+      var a = Blockly.JavaScript.valueToCode(block, 'A', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var b = Blockly.JavaScript.valueToCode(block, 'B', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['(' + a + ' & ' + b + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_bit_or'] = {
+      init: function() {
+        this.appendValueInput('A').setCheck(['Number', 'c_expression']);
+        this.appendDummyInput().appendField('|');
+        this.appendValueInput('B').setCheck(['Number', 'c_expression']);
+        this.setOutput(true, 'c_expression');
+        this.setColour(210);
+        this.setTooltip('按位或');
+      }
+    };
+    Blockly.JavaScript['c_bit_or'] = function(block) {
+      var a = Blockly.JavaScript.valueToCode(block, 'A', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var b = Blockly.JavaScript.valueToCode(block, 'B', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['(' + a + ' | ' + b + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_bit_xor'] = {
+      init: function() {
+        this.appendValueInput('A').setCheck(['Number', 'c_expression']);
+        this.appendDummyInput().appendField('^');
+        this.appendValueInput('B').setCheck(['Number', 'c_expression']);
+        this.setOutput(true, 'c_expression');
+        this.setColour(210);
+        this.setTooltip('按位异或');
+      }
+    };
+    Blockly.JavaScript['c_bit_xor'] = function(block) {
+      var a = Blockly.JavaScript.valueToCode(block, 'A', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var b = Blockly.JavaScript.valueToCode(block, 'B', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['(' + a + ' ^ ' + b + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_bit_not'] = {
+      init: function() {
+        this.appendDummyInput().appendField('~');
+        this.appendValueInput('VALUE').setCheck(['Number', 'c_expression']);
+        this.setOutput(true, 'c_expression');
+        this.setColour(210);
+        this.setTooltip('按位取反');
+      }
+    };
+    Blockly.JavaScript['c_bit_not'] = function(block) {
+      var value = Blockly.JavaScript.valueToCode(block, 'VALUE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['~' + value, Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_bit_left_shift'] = {
+      init: function() {
+        this.appendValueInput('A').setCheck(['Number', 'c_expression']);
+        this.appendDummyInput().appendField('<<');
+        this.appendValueInput('B').setCheck(['Number', 'c_expression']);
+        this.setOutput(true, 'c_expression');
+        this.setColour(210);
+        this.setTooltip('左移');
+      }
+    };
+    Blockly.JavaScript['c_bit_left_shift'] = function(block) {
+      var a = Blockly.JavaScript.valueToCode(block, 'A', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var b = Blockly.JavaScript.valueToCode(block, 'B', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['(' + a + ' << ' + b + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_bit_right_shift'] = {
+      init: function() {
+        this.appendValueInput('A').setCheck(['Number', 'c_expression']);
+        this.appendDummyInput().appendField('>>');
+        this.appendValueInput('B').setCheck(['Number', 'c_expression']);
+        this.setOutput(true, 'c_expression');
+        this.setColour(210);
+        this.setTooltip('右移');
+      }
+    };
+    Blockly.JavaScript['c_bit_right_shift'] = function(block) {
+      var a = Blockly.JavaScript.valueToCode(block, 'A', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var b = Blockly.JavaScript.valueToCode(block, 'B', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['(' + a + ' >> ' + b + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    // do-while循环
+    Blockly.Blocks['c_do_while'] = {
+      init: function() {
+        this.appendDummyInput().appendField('do');
+        this.appendStatementInput('DO').setCheck(null).appendField('执行');
+        this.appendDummyInput().appendField('while (');
+        this.appendValueInput('CONDITION').setCheck('Boolean');
+        this.appendDummyInput().appendField(');');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(120);
+        this.setTooltip('do-while循环');
+      }
+    };
+    Blockly.JavaScript['c_do_while'] = function(block) {
+      var condition = Blockly.JavaScript.valueToCode(block, 'CONDITION', Blockly.JavaScript.ORDER_NONE) || '0';
+      var doCode = Blockly.JavaScript.statementToCode(block, 'DO');
+      return '    do {\n' + doCode + '    } while (' + condition + ');\n';
+    };
+
+    // break语句
+    Blockly.Blocks['c_break'] = {
+      init: function() {
+        this.appendDummyInput().appendField('break;');
+        this.setPreviousStatement(true, null);
+        this.setColour(120);
+        this.setTooltip('跳出循环');
+      }
+    };
+    Blockly.JavaScript['c_break'] = function(block) {
+      return '    break;\n';
+    };
+
+    // continue语句
+    Blockly.Blocks['c_continue'] = {
+      init: function() {
+        this.appendDummyInput().appendField('continue;');
+        this.setPreviousStatement(true, null);
+        this.setColour(120);
+        this.setTooltip('继续下一次循环');
+      }
+    };
+    Blockly.JavaScript['c_continue'] = function(block) {
+      return '    continue;\n';
+    };
+
+    // switch-case结构
+    Blockly.Blocks['c_switch'] = {
+      init: function() {
+        this.appendDummyInput().appendField('switch (');
+        this.appendValueInput('EXPRESSION').setCheck(['Number', 'c_expression']);
+        this.appendDummyInput().appendField(') {');
+        this.appendStatementInput('CASES').setCheck(['c_case', 'c_default']).appendField('case/default');
+        this.appendDummyInput().appendField('}');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(210);
+        this.setTooltip('switch-case结构');
+      }
+    };
+    Blockly.JavaScript['c_switch'] = function(block) {
+      var expression = Blockly.JavaScript.valueToCode(block, 'EXPRESSION', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var cases = Blockly.JavaScript.statementToCode(block, 'CASES');
+      return '    switch (' + expression + ') {\n' + cases + '    }\n';
+    };
+
+    Blockly.Blocks['c_case'] = {
+      init: function() {
+        this.appendDummyInput().appendField('case');
+        this.appendValueInput('VALUE').setCheck(['Number', 'c_expression', 'c_string', 'c_char']);
+        this.appendDummyInput().appendField(':');
+        this.appendStatementInput('BODY').setCheck(null).appendField('执行');
+        this.appendDummyInput().appendField('break;');
+        this.setPreviousStatement(true, ['c_case', 'c_default']);
+        this.setNextStatement(true, ['c_case', 'c_default']);
+        this.setColour(210);
+        this.setTooltip('case分支');
+      }
+    };
+    Blockly.JavaScript['c_case'] = function(block) {
+      var value = Blockly.JavaScript.valueToCode(block, 'VALUE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var body = Blockly.JavaScript.statementToCode(block, 'BODY');
+      return '    case ' + value + ':\n' + body + '    break;\n';
+    };
+
+    Blockly.Blocks['c_default'] = {
+      init: function() {
+        this.appendDummyInput().appendField('default:');
+        this.appendStatementInput('BODY').setCheck(null).appendField('执行');
+        this.setPreviousStatement(true, ['c_case', 'c_default']);
+        this.setNextStatement(false);
+        this.setColour(210);
+        this.setTooltip('default分支');
+      }
+    };
+    Blockly.JavaScript['c_default'] = function(block) {
+      var body = Blockly.JavaScript.statementToCode(block, 'BODY');
+      return '    default:\n' + body + '    break;\n';
+    };
+
+    // 指针基础
+    Blockly.Blocks['c_pointer_declare'] = {
+      init: function() {
+        this.appendDummyInput()
+            .appendField('声明指针')
+            .appendField(new Blockly.FieldDropdown([['int','int'], ['float','float'], ['double','double'], ['char','char']]), 'TYPE')
+            .appendField('*')
+            .appendField(new Blockly.FieldTextInput('p'), 'NAME');
+        this.appendDummyInput().appendField(';');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(300);
+        this.setTooltip('声明指针变量');
+      }
+    };
+    Blockly.JavaScript['c_pointer_declare'] = function(block) {
+      var type = block.getFieldValue('TYPE');
+      var name = block.getFieldValue('NAME');
+      return '    ' + type + ' *' + name + ';\n';
+    };
+
+    Blockly.Blocks['c_pointer_address'] = {
+      init: function() {
+        this.appendDummyInput().appendField('&');
+        this.appendValueInput('VARIABLE').setCheck(['c_var_get']);
+        this.setOutput(true, 'c_expression');
+        this.setColour(300);
+        this.setTooltip('取地址');
+      }
+    };
+    Blockly.JavaScript['c_pointer_address'] = function(block) {
+      var variable = Blockly.JavaScript.valueToCode(block, 'VARIABLE', Blockly.JavaScript.ORDER_ATOMIC) || 'x';
+      return ['&' + variable, Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_pointer_deref'] = {
+      init: function() {
+        this.appendDummyInput().appendField('*');
+        this.appendValueInput('POINTER').setCheck('c_expression');
+        this.setOutput(true, 'c_expression');
+        this.setColour(300);
+        this.setTooltip('解引用');
+      }
+    };
+    Blockly.JavaScript['c_pointer_deref'] = function(block) {
+      var pointer = Blockly.JavaScript.valueToCode(block, 'POINTER', Blockly.JavaScript.ORDER_ATOMIC) || 'p';
+      return ['*' + pointer, Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_pointer_assign'] = {
+      init: function() {
+        this.appendDummyInput().appendField(new Blockly.FieldTextInput('p'), 'POINTER').appendField('=');
+        this.appendValueInput('ADDRESS').setCheck('c_expression');
+        this.appendDummyInput().appendField(';');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(300);
+        this.setTooltip('指针赋值');
+      }
+    };
+    Blockly.JavaScript['c_pointer_assign'] = function(block) {
+      var pointer = block.getFieldValue('POINTER');
+      var address = Blockly.JavaScript.valueToCode(block, 'ADDRESS', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return '    ' + pointer + ' = ' + address + ';\n';
+    };
+
+    Blockly.Blocks['c_pointer_arith'] = {
+      init: function() {
+        this.appendValueInput('POINTER').setCheck('c_expression');
+        this.appendDummyInput().appendField('+');
+        this.appendValueInput('OFFSET').setCheck('Number');
+        this.setOutput(true, 'c_expression');
+        this.setColour(300);
+        this.setTooltip('指针算术');
+      }
+    };
+    Blockly.JavaScript['c_pointer_arith'] = function(block) {
+      var pointer = Blockly.JavaScript.valueToCode(block, 'POINTER', Blockly.JavaScript.ORDER_ATOMIC) || 'p';
+      var offset = Blockly.JavaScript.valueToCode(block, 'OFFSET', Blockly.JavaScript.ORDER_ATOMIC) || '1';
+      return ['(' + pointer + ' + ' + offset + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    // 结构体基础
+    Blockly.Blocks['c_struct_define'] = {
+      init: function() {
+        this.appendDummyInput().appendField('struct');
+        this.appendDummyInput().appendField(new Blockly.FieldTextInput('Person'), 'NAME');
+        this.appendDummyInput().appendField('{');
+        this.appendStatementInput('MEMBERS').setCheck('c_struct_member').appendField('成员');
+        this.appendDummyInput().appendField('};');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(330);
+        this.setTooltip('定义结构体');
+      }
+    };
+    Blockly.JavaScript['c_struct_define'] = function(block) {
+      var name = block.getFieldValue('NAME');
+      var members = Blockly.JavaScript.statementToCode(block, 'MEMBERS');
+      return 'struct ' + name + ' {\n' + members + '};\n\n';
+    };
+
+    Blockly.Blocks['c_struct_member'] = {
+      init: function() {
+        this.appendDummyInput()
+            .appendField(new Blockly.FieldDropdown([['int','int'], ['float','float'], ['double','double'], ['char','char'], ['char *','char *']]), 'TYPE')
+            .appendField(new Blockly.FieldTextInput('name'), 'NAME')
+            .appendField(';');
+        this.setPreviousStatement(true, 'c_struct_member');
+        this.setNextStatement(true, 'c_struct_member');
+        this.setColour(330);
+        this.setTooltip('结构体成员');
+      }
+    };
+    Blockly.JavaScript['c_struct_member'] = function(block) {
+      var type = block.getFieldValue('TYPE');
+      var name = block.getFieldValue('NAME');
+      return '    ' + type + ' ' + name + ';\n';
+    };
+
+    Blockly.Blocks['c_struct_declare'] = {
+      init: function() {
+        this.appendDummyInput()
+            .appendField('声明结构体变量')
+            .appendField(new Blockly.FieldTextInput('Person'), 'TYPE')
+            .appendField(new Blockly.FieldTextInput('p'), 'NAME');
+        this.appendDummyInput().appendField(';');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(330);
+        this.setTooltip('声明结构体变量');
+      }
+    };
+    Blockly.JavaScript['c_struct_declare'] = function(block) {
+      var type = block.getFieldValue('TYPE');
+      var name = block.getFieldValue('NAME');
+      return '    struct ' + type + ' ' + name + ';\n';
+    };
+
+    Blockly.Blocks['c_struct_member_access'] = {
+      init: function() {
+        this.appendValueInput('STRUCT').setCheck('c_expression');
+        this.appendDummyInput().appendField('.');
+        this.appendDummyInput().appendField(new Blockly.FieldTextInput('name'), 'MEMBER');
+        this.setOutput(true, 'c_expression');
+        this.setColour(330);
+        this.setTooltip('访问结构体成员');
+      }
+    };
+    Blockly.JavaScript['c_struct_member_access'] = function(block) {
+      var struct = Blockly.JavaScript.valueToCode(block, 'STRUCT', Blockly.JavaScript.ORDER_ATOMIC) || 'p';
+      var member = block.getFieldValue('MEMBER');
+      return [struct + '.' + member, Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_struct_member_ptr_access'] = {
+      init: function() {
+        this.appendValueInput('POINTER').setCheck('c_expression');
+        this.appendDummyInput().appendField('->');
+        this.appendDummyInput().appendField(new Blockly.FieldTextInput('name'), 'MEMBER');
+        this.setOutput(true, 'c_expression');
+        this.setColour(330);
+        this.setTooltip('指针访问结构体成员');
+      }
+    };
+    Blockly.JavaScript['c_struct_member_ptr_access'] = function(block) {
+      var pointer = Blockly.JavaScript.valueToCode(block, 'POINTER', Blockly.JavaScript.ORDER_ATOMIC) || 'p';
+      var member = block.getFieldValue('MEMBER');
+      return [pointer + '->' + member, Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    // 动态内存操作
+    Blockly.Blocks['c_malloc'] = {
+      init: function() {
+        this.appendDummyInput().appendField('malloc(');
+        this.appendValueInput('SIZE').setCheck(['Number', 'c_expression']);
+        this.appendDummyInput().appendField(')');
+        this.setOutput(true, 'c_expression');
+        this.setColour(300);
+        this.setTooltip('分配内存');
+      }
+    };
+    Blockly.JavaScript['c_malloc'] = function(block) {
+      var size = Blockly.JavaScript.valueToCode(block, 'SIZE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['(void *)malloc(' + size + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_calloc'] = {
+      init: function() {
+        this.appendDummyInput().appendField('calloc(');
+        this.appendValueInput('COUNT').setCheck(['Number', 'c_expression']);
+        this.appendDummyInput().appendField(',');
+        this.appendValueInput('SIZE').setCheck(['Number', 'c_expression']);
+        this.appendDummyInput().appendField(')');
+        this.setOutput(true, 'c_expression');
+        this.setColour(300);
+        this.setTooltip('分配并清零内存');
+      }
+    };
+    Blockly.JavaScript['c_calloc'] = function(block) {
+      var count = Blockly.JavaScript.valueToCode(block, 'COUNT', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      var size = Blockly.JavaScript.valueToCode(block, 'SIZE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['(void *)calloc(' + count + ', ' + size + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_free'] = {
+      init: function() {
+        this.appendDummyInput().appendField('free(');
+        this.appendValueInput('PTR').setCheck('c_expression');
+        this.appendDummyInput().appendField(');');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(300);
+        this.setTooltip('释放内存');
+      }
+    };
+    Blockly.JavaScript['c_free'] = function(block) {
+      var ptr = Blockly.JavaScript.valueToCode(block, 'PTR', Blockly.JavaScript.ORDER_ATOMIC) || 'NULL';
+      return '    free(' + ptr + ');\n';
+    };
+
+    Blockly.Blocks['c_realloc'] = {
+      init: function() {
+        this.appendDummyInput().appendField('realloc(');
+        this.appendValueInput('PTR').setCheck('c_expression');
+        this.appendDummyInput().appendField(',');
+        this.appendValueInput('SIZE').setCheck(['Number', 'c_expression']);
+        this.appendDummyInput().appendField(')');
+        this.setOutput(true, 'c_expression');
+        this.setColour(300);
+        this.setTooltip('重新分配内存');
+      }
+    };
+    Blockly.JavaScript['c_realloc'] = function(block) {
+      var ptr = Blockly.JavaScript.valueToCode(block, 'PTR', Blockly.JavaScript.ORDER_ATOMIC) || 'NULL';
+      var size = Blockly.JavaScript.valueToCode(block, 'SIZE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return ['(void *)realloc(' + ptr + ', ' + size + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    // 文件操作
+    Blockly.Blocks['c_fopen'] = {
+      init: function() {
+        this.appendDummyInput().appendField('fopen(');
+        this.appendValueInput('FILENAME').setCheck(['c_string', 'c_expression']);
+        this.appendDummyInput().appendField(',');
+        this.appendValueInput('MODE').setCheck(['c_string', 'c_expression']);
+        this.appendDummyInput().appendField(')');
+        this.setOutput(true, 'c_expression');
+        this.setColour(320);
+        this.setTooltip('打开文件');
+      }
+    };
+    Blockly.JavaScript['c_fopen'] = function(block) {
+      var filename = Blockly.JavaScript.valueToCode(block, 'FILENAME', Blockly.JavaScript.ORDER_ATOMIC) || '"file.txt"';
+      var mode = Blockly.JavaScript.valueToCode(block, 'MODE', Blockly.JavaScript.ORDER_ATOMIC) || '"r"';
+      return ['fopen(' + filename + ', ' + mode + ')', Blockly.JavaScript.ORDER_ATOMIC];
+    };
+
+    Blockly.Blocks['c_fclose'] = {
+      init: function() {
+        this.appendDummyInput().appendField('fclose(');
+        this.appendValueInput('FP').setCheck('c_expression');
+        this.appendDummyInput().appendField(');');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(320);
+        this.setTooltip('关闭文件');
+      }
+    };
+    Blockly.JavaScript['c_fclose'] = function(block) {
+      var fp = Blockly.JavaScript.valueToCode(block, 'FP', Blockly.JavaScript.ORDER_ATOMIC) || 'NULL';
+      return '    fclose(' + fp + ');\n';
+    };
+
+    Blockly.Blocks['c_fprintf'] = {
+      init: function() {
+        this.appendDummyInput().appendField('fprintf(');
+        this.appendValueInput('FP').setCheck('c_expression');
+        this.appendDummyInput().appendField(',');
+        this.appendValueInput('FORMAT').setCheck(['c_string', 'c_expression']);
+        this.appendDummyInput().appendField(',');
+        this.appendValueInput('ARGS').setCheck('c_expression');
+        this.appendDummyInput().appendField(');');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(320);
+        this.setTooltip('格式化写入文件');
+      }
+    };
+    Blockly.JavaScript['c_fprintf'] = function(block) {
+      var fp = Blockly.JavaScript.valueToCode(block, 'FP', Blockly.JavaScript.ORDER_ATOMIC) || 'stdout';
+      var format = Blockly.JavaScript.valueToCode(block, 'FORMAT', Blockly.JavaScript.ORDER_ATOMIC) || '"%d"';
+      var args = Blockly.JavaScript.valueToCode(block, 'ARGS', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+      return '    fprintf(' + fp + ', ' + format + ', ' + args + ');\n';
+    };
+
+    Blockly.Blocks['c_fscanf'] = {
+      init: function() {
+        this.appendDummyInput().appendField('fscanf(');
+        this.appendValueInput('FP').setCheck('c_expression');
+        this.appendDummyInput().appendField(',');
+        this.appendValueInput('FORMAT').setCheck(['c_string', 'c_expression']);
+        this.appendDummyInput().appendField(',');
+        this.appendValueInput('ARGS').setCheck('c_expression');
+        this.appendDummyInput().appendField(');');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(320);
+        this.setTooltip('格式化读取文件');
+      }
+    };
+    Blockly.JavaScript['c_fscanf'] = function(block) {
+      var fp = Blockly.JavaScript.valueToCode(block, 'FP', Blockly.JavaScript.ORDER_ATOMIC) || 'stdin';
+      var format = Blockly.JavaScript.valueToCode(block, 'FORMAT', Blockly.JavaScript.ORDER_ATOMIC) || '"%d"';
+      var args = Blockly.JavaScript.valueToCode(block, 'ARGS', Blockly.JavaScript.ORDER_ATOMIC) || '&x';
+      return '    fscanf(' + fp + ', ' + format + ', ' + args + ');\n';
+    };
+
+    // 函数声明
+    Blockly.Blocks['c_function_declare'] = {
+      init: function() {
+        this.appendDummyInput()
+            .appendField('函数:')
+            .appendField(new Blockly.FieldDropdown([['int','int'], ['float','float'], ['double','double'], ['char','char'], ['void','void']]), 'TYPE')
+            .appendField(new Blockly.FieldTextInput('function'), 'NAME')
+            .appendField('(');
+        this.appendValueInput('PARAMS').setCheck(null);
+        this.appendDummyInput().appendField(')');
+        this.appendStatementInput('BODY').setCheck(null);
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(210);
+        this.setTooltip('函数声明');
+      }
+    };
+    Blockly.JavaScript['c_function_declare'] = function(block) {
+      var type = block.getFieldValue('TYPE');
+      var name = block.getFieldValue('NAME');
+      var params = Blockly.JavaScript.valueToCode(block, 'PARAMS', Blockly.JavaScript.ORDER_ATOMIC) || '';
+      var body = Blockly.JavaScript.statementToCode(block, 'BODY');
+      var code = type + ' ' + name + '(' + params + ') {\n' + body;
+      if (type !== 'void') {
+        code += '    return 0;\n';
+      }
+      code += '}\n\n';
+      return code;
+    };
+
+    // 函数调用
+    Blockly.Blocks['c_function_call'] = {
+      init: function() {
+        this.appendDummyInput().appendField(new Blockly.FieldTextInput('function'), 'NAME').appendField('(');
+        this.appendValueInput('ARGS').setCheck(null);
+        this.appendDummyInput().appendField(');');
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(210);
+        this.setTooltip('函数调用');
+      }
+    };
+    Blockly.JavaScript['c_function_call'] = function(block) {
+      var name = block.getFieldValue('NAME');
+      var args = Blockly.JavaScript.valueToCode(block, 'ARGS', Blockly.JavaScript.ORDER_ATOMIC) || '';
+      return '    ' + name + '(' + args + ');\n';
+    };
+
+    // return语句
+    Blockly.Blocks['c_return'] = {
+      init: function() {
+        this.appendDummyInput().appendField('return');
+        this.appendValueInput('VALUE').setCheck(['Number', 'c_expression', 'c_string', 'c_char']);
+        this.appendDummyInput().appendField(';');
+        this.setPreviousStatement(true, null);
+        this.setColour(210);
+        this.setTooltip('return语句');
+      }
+    };
+    Blockly.JavaScript['c_return'] = function(block) {
+      var value = Blockly.JavaScript.valueToCode(block, 'VALUE', Blockly.JavaScript.ORDER_ATOMIC) || '';
+      return '    return ' + value + ';\n';
+    };
+
+    // 初始化
+    var workspace = Blockly.inject('blocklyDiv', {
+      toolbox: `
+        <xml>
+          <category name="程序结构" colour="210" expanded="true" id="category-structure">
+            <block type="c_main"></block>
+            <block type="c_function_declare"></block>
+            <block type="c_return"></block>
+          </category>
+          <category name="输入输出" colour="160" expanded="true" id="category-io">
+            <block type="c_printf"></block>
+            <block type="c_printf_str"></block>
+            <block type="c_scanf"></block>
+          </category>
+          <category name="变量" colour="330" expanded="true" id="category-variable">
+            <block type="c_var_declare"></block>
+            <block type="c_var_set"></block>
+            <block type="c_var_get"></block>
+            <block type="c_increment"></block>
+            <block type="c_compound_assign"></block>
+          </category>
+          <category name="常量" colour="230" expanded="true" id="category-constant">
+            <block type="c_number"></block>
+            <block type="c_string"></block>
+            <block type="c_char"></block>
+          </category>
+          <category name="运算" colour="230" expanded="true" id="category-operation">
+            <block type="c_arithmetic"></block>
+            <block type="c_compare"></block>
+            <block type="c_logic"></block>
+            <block type="c_not"></block>
+          </category>
+          <category name="控制" colour="210" expanded="true" id="category-control">
+            <block type="c_if"></block>
+            <block type="c_if_else"></block>
+            <block type="c_switch"></block>
+            <block type="c_case"></block>
+            <block type="c_default"></block>
+          </category>
+          <category name="循环" colour="120" expanded="true" id="category-loop">
+            <block type="c_for"></block>
+            <block type="c_while"></block>
+            <block type="c_do_while"></block>
+            <block type="c_break"></block>
+            <block type="c_continue"></block>
+          </category>
+          <category name="数组" colour="280" expanded="true" id="category-array">
+            <block type="c_array_declare"></block>
+            <block type="c_array_set"></block>
+            <block type="c_array_get"></block>
+          </category>
+          <category name="其他" colour="60" expanded="true" id="category-other">
+            <block type="c_comment"></block>
+          </category>
+          <category name="数学函数" colour="230" expanded="true" id="category-math">
+            <block type="c_math_sqrt"></block>
+            <block type="c_math_pow"></block>
+            <block type="c_math_abs"></block>
+            <block type="c_math_sin"></block>
+            <block type="c_math_cos"></block>
+            <block type="c_math_tan"></block>
+          </category>
+          <category name="位运算" colour="210" id="category-bit">
+            <block type="c_bit_and"></block>
+            <block type="c_bit_or"></block>
+            <block type="c_bit_xor"></block>
+            <block type="c_bit_not"></block>
+            <block type="c_bit_left_shift"></block>
+            <block type="c_bit_right_shift"></block>
+          </category>
+          <category name="指针" colour="300" id="category-pointer">
+            <block type="c_pointer_declare"></block>
+            <block type="c_pointer_address"></block>
+            <block type="c_pointer_deref"></block>
+            <block type="c_pointer_assign"></block>
+            <block type="c_pointer_arith"></block>
+          </category>
+          <category name="结构体" colour="330" id="category-struct">
+            <block type="c_struct_define"></block>
+            <block type="c_struct_member"></block>
+            <block type="c_struct_declare"></block>
+            <block type="c_struct_member_access"></block>
+            <block type="c_struct_member_ptr_access"></block>
+          </category>
+          <category name="动态内存" colour="300" id="category-memory">
+            <block type="c_malloc"></block>
+            <block type="c_calloc"></block>
+            <block type="c_free"></block>
+            <block type="c_realloc"></block>
+          </category>
+          <category name="文件操作" colour="320" id="category-file">
+            <block type="c_fopen"></block>
+            <block type="c_fclose"></block>
+            <block type="c_fprintf"></block>
+            <block type="c_fscanf"></block>
+          </category>
+        </xml>
+      `,
+      sounds: false,
+      trashcan: true,
+      zoom: { controls: true, wheel: true, startScale: 1.0, maxScale: 3, minScale: 0.3 },
+      toolboxPosition: 'start',
+      grid: {
+        spacing: 20,
+        length: 3,
+        colour: '#ccc',
+        snap: true
+      }
+    });
+
+    // 自动生成默认示例项目
+    function createDefaultProject() {
+      var mainBlock = workspace.newBlock('c_main');
+      mainBlock.initSvg();
+      mainBlock.render();
+      
+      var printBlock = workspace.newBlock('c_printf_str');
+      printBlock.setFieldValue('Hello World!', 'TEXT');
+      printBlock.initSvg();
+      printBlock.render();
+      
+      printBlock.moveBy(10, 100);
+      mainBlock.getInput('BODY').connection.connect(printBlock.previousConnection);
+    }
+    
+    // 页面加载时创建默认项目
+    createDefaultProject();
+
+    var codeEditor = CodeMirror.fromTextArea(document.getElementById('codeEditor'), {
+      mode: 'text/x-csrc', theme: 'monokai', lineNumbers: true, autoCloseBrackets: true, matchBrackets: true
+    });
+
+    var socket = io();
+
+    // 编译运行按钮状态
+    var isCompiling = false;
+
+    // 获取选择的头文件
+    function getSelectedHeaders() {
+      var headerValue = document.getElementById('headerSelector').value;
+      var headers = headerValue.split(',');
+      var headerCode = '';
+      headers.forEach(function(header) {
+        if (header.trim()) {
+          headerCode += '#include <' + header.trim() + '>\n';
+        }
+      });
+      return headerCode;
+    }
+
+    document.getElementById('generateCode').addEventListener('click', function() {
+      var code = Blockly.JavaScript.workspaceToCode(workspace);
+      // 检查是否包含main函数
+      if (!code.includes('int main()')) {
+        code = 'int main() {\n' + code + '    return 0;\n}\n';
+      }
+      var headerCode = getSelectedHeaders();
+      var fullCode = headerCode + '\n' + code;
+      codeEditor.setValue(fullCode);
+    });
+
+    document.getElementById('compileRun').addEventListener('click', function() {
+      if (isCompiling) return;
+      
+      isCompiling = true;
+      this.disabled = true;
+      
+      var code = codeEditor.getValue();
+      var fileName = 'temp_' + Date.now();
+      
+      document.getElementById('output').innerHTML = '<div><span class="status-indicator status-running"></span>正在编译...</div>';
+      
+      const gccPath = document.getElementById('gccPath').value;
+      socket.emit('compile', { code: code, fileName: fileName, gccPath: gccPath });
+    });
+
+    document.getElementById('saveProject').addEventListener('click', function() {
+      const text = languageText[currentLanguage];
+      // 显示保存进度提示
+      document.getElementById('output').innerHTML = '<div><span class="status-indicator status-running"></span>正在保存项目...</div>';
+      
+      setTimeout(function() {
+        var xml = Blockly.Xml.workspaceToDom(workspace);
+        var xmlText = Blockly.Xml.domToText(xml);
+        var blob = new Blob([xmlText], { type: 'text/xml' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = 'project.xml'; a.click();
+        URL.revokeObjectURL(url);
+        
+        // 保存完成后恢复输出区域
+        setTimeout(function() {
+          document.getElementById('output').innerHTML = `
+            <div>${text.outputWelcome}</div>
+            <div>${text.outputStep1}</div>
+            <div>${text.outputStep2}</div>
+            <div>${text.outputStep3}</div>
+            <div>${text.outputStep4}</div>
+          `;
+        }, 1000);
+      }, 500);
+    });
+
+    document.getElementById('loadProject').addEventListener('click', function() {
+      const text = languageText[currentLanguage];
+      if (confirm(text.loadProjectConfirm)) {
+        var input = document.createElement('input');
+        input.type = 'file'; input.accept = '.xml';
+        input.onchange = function(e) {
+          // 显示加载进度提示
+          document.getElementById('output').innerHTML = '<div><span class="status-indicator status-running"></span>正在加载项目...</div>';
+          
+          var file = e.target.files[0];
+          var reader = new FileReader();
+          reader.onload = function(e) {
+            var xml = Blockly.Xml.textToDom(e.target.result);
+            Blockly.Xml.domToWorkspace(xml, workspace);
+            
+            // 加载完成后恢复输出区域
+            setTimeout(function() {
+              document.getElementById('output').innerHTML = '<div><span class="status-indicator status-success"></span>项目加载成功！</div>';
+              setTimeout(function() {
+                document.getElementById('output').innerHTML = `
+                  <div>${text.outputWelcome}</div>
+                  <div>${text.outputStep1}</div>
+                  <div>${text.outputStep2}</div>
+                  <div>${text.outputStep3}</div>
+                  <div>${text.outputStep4}</div>
+                `;
+              }, 2000);
+            }, 500);
+          };
+          reader.readAsText(file);
+        };
+        input.click();
+      }
+    });
+
+    // 处理编译错误
+    socket.on('compile_error', function(data) {
+      isCompiling = false;
+      document.getElementById('compileRun').disabled = false;
+      const text = languageText[currentLanguage];
+      let output = '<div><span class="status-indicator status-error"></span>' + text.compileError + '</div><pre>' + data.error + '</pre>';
+      if (data.time) {
+        output += '<div style="margin-top: 10px; font-size: 12px; color: #666;">编译耗时: ' + data.time + ' ms</div>';
+      }
+      document.getElementById('output').innerHTML = output;
+      // 隐藏输入面板
+      document.getElementById('inputPanel').style.display = 'none';
+      document.getElementById('userInput').value = '';
+    });
+    
+    // 处理运行错误
+    socket.on('run_error', function(data) {
+      isCompiling = false;
+      document.getElementById('compileRun').disabled = false;
+      const text = languageText[currentLanguage];
+      let output = '<div><span class="status-indicator status-error"></span>' + text.runError + '</div><pre>' + data.error + '</pre>';
+      if (data.time) {
+        output += '<div style="margin-top: 10px; font-size: 12px; color: #666;">运行耗时: ' + data.time + ' ms</div>';
+      }
+      document.getElementById('output').innerHTML = output;
+      // 隐藏输入面板
+      document.getElementById('inputPanel').style.display = 'none';
+      document.getElementById('userInput').value = '';
+    });
+    
+    // 处理运行成功
+    socket.on('run_success', function(data) {
+      isCompiling = false;
+      document.getElementById('compileRun').disabled = false;
+      const text = languageText[currentLanguage];
+      let output = '<div><span class="status-indicator status-success"></span>' + text.runSuccess + '</div><pre>' + data.output + '</pre>';
+      if (data.compileTime && data.time) {
+        output += '<div style="margin-top: 10px; font-size: 12px; color: #666;">编译耗时: ' + data.compileTime + ' ms | 运行耗时: ' + data.time + ' ms</div>';
+      }
+      document.getElementById('output').innerHTML = output;
+      // 隐藏输入面板
+      document.getElementById('inputPanel').style.display = 'none';
+      document.getElementById('userInput').value = '';
+    });
+    
+    // 处理需要输入
+    socket.on('need_input', function() {
+      // 显示输入面板
+      document.getElementById('inputPanel').style.display = 'block';
+      // 聚焦到输入框
+      document.getElementById('userInput').focus();
+    });
+    
+    // 提交输入
+    document.getElementById('submitInput').addEventListener('click', function() {
+      const userInput = document.getElementById('userInput').value;
+      if (userInput !== null) {
+        socket.emit('user_input', { input: userInput + '\n' });
+      }
+      // 隐藏输入面板
+      document.getElementById('inputPanel').style.display = 'none';
+      document.getElementById('userInput').value = '';
+    });
+    
+    // 取消输入
+    document.getElementById('cancelInput').addEventListener('click', function() {
+      // 隐藏输入面板
+      document.getElementById('inputPanel').style.display = 'none';
+      document.getElementById('userInput').value = '';
+    });
+    
+    // 按Enter键提交输入
+    document.getElementById('userInput').addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') {
+        document.getElementById('submitInput').click();
+      }
+    });
+
+    // 前端错误捕获
+    socket.on('connect_error', () => {
+      const text = languageText[currentLanguage];
+      document.getElementById('output').innerHTML = '<div><span class="status-indicator status-error"></span>' + text.connectingError + '</div>';
+    });
+
+    // 键盘快捷键
+    document.addEventListener('keydown', function(e) {
+      // Ctrl+Enter 编译运行
+      if (e.ctrlKey && e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('compileRun').click();
+      }
+      // Ctrl+S 保存项目
+      if (e.ctrlKey && e.key === 's') {
+        e.preventDefault();
+        document.getElementById('saveProject').click();
+      }
+    });
+    
+    // 搜索积木功能
+    document.getElementById('blockSearch').addEventListener('input', function(e) {
+      const searchTerm = e.target.value.toLowerCase();
+      const toolbox = document.querySelector('.blocklyToolboxDiv');
+      
+      if (toolbox) {
+        // 获取所有积木元素
+        const blocks = toolbox.querySelectorAll('.blocklyTreeRow:not(.blocklyTreeRowHasChildren)');
+        
+        blocks.forEach(block => {
+          const blockText = block.textContent.toLowerCase();
+          if (searchTerm === '' || blockText.includes(searchTerm)) {
+            block.style.display = 'flex';
+            // 显示包含该积木的分类
+            let parent = block.parentElement;
+            while (parent && !parent.classList.contains('blocklyToolboxDiv')) {
+              if (parent.classList.contains('blocklyTreeRowHasChildren')) {
+                parent.style.display = 'flex';
+              }
+              parent = parent.parentElement;
+            }
+          } else {
+            block.style.display = 'none';
+          }
+        });
+        
+        // 检查分类是否为空，如果为空则隐藏
+        const categories = toolbox.querySelectorAll('.blocklyTreeRowHasChildren');
+        categories.forEach(category => {
+          const hasVisibleBlocks = Array.from(category.querySelectorAll('.blocklyTreeRow:not(.blocklyTreeRowHasChildren)')).some(block => {
+            return block.style.display !== 'none';
+          });
+          
+          if (searchTerm === '' || hasVisibleBlocks) {
+            category.style.display = 'flex';
+          } else {
+            category.style.display = 'none';
+          }
+        });
+      }
+    });
+    
+    // 主题切换功能
+    let currentTheme = 'light';
+    
+    function switchTheme() {
+      currentTheme = currentTheme === 'light' ? 'dark' : 'light';
+      document.body.classList.toggle('dark-theme', currentTheme === 'dark');
+      document.getElementById('themeToggle').textContent = currentTheme === 'light' ? '🌙' : '☀️';
+      
+      // 保存主题设置到本地存储
+      localStorage.setItem('theme', currentTheme);
+    }
+    
+    // 加载保存的主题
+    window.addEventListener('load', function() {
+      const savedTheme = localStorage.getItem('theme');
+      if (savedTheme) {
+        currentTheme = savedTheme;
+        document.body.classList.toggle('dark-theme', currentTheme === 'dark');
+        document.getElementById('themeToggle').textContent = currentTheme === 'light' ? '🌙' : '☀️';
+      }
+    });
+    
+    // 添加主题切换事件监听
+    document.getElementById('themeToggle').addEventListener('click', switchTheme);
+    
+    // 语言切换功能
+    const languageText = {
+      zh: {
+        headerTitle: '图形化C编译器 - 类Scratch编程环境',
+        panelHeader: '图形化编程区',
+        searchPlaceholder: '搜索积木...',
+        generateCode: '生成代码',
+        compileRun: '编译运行',
+        saveProject: '保存项目',
+        loadProject: '加载项目',
+        headerSelector: '头文件:',
+        inputPanelTitle: '程序输入',
+        inputPrompt: '程序需要输入，请在下方输入数据：',
+        cancelInput: '取消',
+        submitInput: '提交',
+        outputWelcome: '欢迎使用图形化C编译器！',
+        outputStep1: '1. 在左侧拖放积木块构建程序',
+        outputStep2: '2. 选择需要的头文件',
+        outputStep3: '3. 点击「生成代码」查看C代码',
+        outputStep4: '4. 点击「编译运行」执行程序',
+        compileError: '编译错误:',
+        runError: '运行错误:',
+        runSuccess: '运行结果:',
+        serverError: '服务器错误:',
+        connectingError: '无法连接到编译服务器',
+        languageToggle: 'English',
+        // 工具箱分类名称
+        categoryStructure: '程序结构',
+        categoryIO: '输入输出',
+        categoryVariable: '变量',
+        categoryConstant: '常量',
+        categoryOperation: '运算',
+        categoryControl: '控制',
+        categoryLoop: '循环',
+        categoryArray: '数组',
+        categoryOther: '其他',
+        categoryMath: '数学函数',
+        categoryBit: '位运算',
+        categoryPointer: '指针',
+        categoryStruct: '结构体',
+        categoryMemory: '动态内存',
+        categoryFile: '文件操作',
+        loadProjectConfirm: '加载项目将覆盖当前工作区，确定继续吗？',
+        gccPath: 'GCC路径:',
+        gccPathPlaceholder: '例如: C:\\MinGW\\bin\\gcc.exe',
+        saveGccPath: '保存路径',
+        gccPathSaved: 'GCC路径保存成功！'
+      },
+      en: {
+        headerTitle: 'Graphical C Compiler - Scratch-like Programming Environment',
+        panelHeader: 'Graphical Programming Area',
+        searchPlaceholder: 'Search blocks...',
+        generateCode: 'Generate Code',
+        compileRun: 'Compile & Run',
+        saveProject: 'Save Project',
+        loadProject: 'Load Project',
+        headerSelector: 'Header Files:',
+        inputPanelTitle: 'Program Input',
+        inputPrompt: 'Program requires input, please enter data below:',
+        cancelInput: 'Cancel',
+        submitInput: 'Submit',
+        outputWelcome: 'Welcome to Graphical C Compiler!',
+        outputStep1: '1. Drag and drop blocks on the left to build your program',
+        outputStep2: '2. Select the required header files',
+        outputStep3: '3. Click "Generate Code" to view C code',
+        outputStep4: '4. Click "Compile & Run" to execute the program',
+        compileError: 'Compilation Error:',
+        runError: 'Run Error:',
+        runSuccess: 'Run Result:',
+        serverError: 'Server Error:',
+        connectingError: 'Cannot connect to compilation server',
+        languageToggle: '中文',
+        loadProjectConfirm: 'Loading project will overwrite current workspace, continue?',
+        gccPath: 'GCC Path:',
+        gccPathPlaceholder: 'e.g.: C:\\MinGW\\bin\\gcc.exe',
+        saveGccPath: 'Save Path',
+        gccPathSaved: 'GCC path saved successfully!',
+        // 工具箱分类名称
+        categoryStructure: 'Structure',
+        categoryIO: 'I/O',
+        categoryVariable: 'Variable',
+        categoryConstant: 'Constant',
+        categoryOperation: 'Operation',
+        categoryControl: 'Control',
+        categoryLoop: 'Loop',
+        categoryArray: 'Array',
+        categoryOther: 'Other',
+        categoryMath: 'Math',
+        categoryBit: 'Bit Op',
+        categoryPointer: 'Pointer',
+        categoryStruct: 'Struct',
+        categoryMemory: 'Memory',
+        categoryFile: 'File'
+      }
+    };
+    
+    let currentLanguage = 'zh';
+    
+    function switchLanguage() {
+      currentLanguage = currentLanguage === 'zh' ? 'en' : 'zh';
+      updateLanguage();
+    }
+    
+    function updateLanguage() {
+      const text = languageText[currentLanguage];
+      
+      // 更新页面文本
+      document.getElementById('headerTitle').textContent = text.headerTitle;
+      document.querySelector('.panel-header').textContent = text.panelHeader;
+      document.getElementById('blockSearch').placeholder = text.searchPlaceholder;
+      document.getElementById('generateCode').textContent = text.generateCode;
+      document.getElementById('compileRun').textContent = text.compileRun;
+      document.getElementById('saveProject').textContent = text.saveProject;
+      document.getElementById('loadProject').textContent = text.loadProject;
+      document.querySelector('.header-selector label').textContent = text.headerSelector;
+      document.querySelector('.input-panel .panel-header').textContent = text.inputPanelTitle;
+      document.querySelector('.input-panel p').textContent = text.inputPrompt;
+      document.getElementById('cancelInput').textContent = text.cancelInput;
+      document.getElementById('submitInput').textContent = text.submitInput;
+      document.getElementById('languageToggle').textContent = text.languageToggle;
+      
+      // 更新GCC路径配置相关文本
+      const gccPathLabel = document.querySelector('.gcc-path-config label');
+      if (gccPathLabel) {
+        gccPathLabel.textContent = text.gccPath;
+      }
+      const gccPathInput = document.getElementById('gccPath');
+      if (gccPathInput) {
+        gccPathInput.placeholder = text.gccPathPlaceholder;
+      }
+      const saveGccPathBtn = document.getElementById('saveGccPath');
+      if (saveGccPathBtn) {
+        saveGccPathBtn.textContent = text.saveGccPath;
+      }
+      
+      // 更新工具箱分类名称
+      const toolboxCategories = {
+        'category-structure': text.categoryStructure,
+        'category-io': text.categoryIO,
+        'category-variable': text.categoryVariable,
+        'category-constant': text.categoryConstant,
+        'category-operation': text.categoryOperation,
+        'category-control': text.categoryControl,
+        'category-loop': text.categoryLoop,
+        'category-array': text.categoryArray,
+        'category-other': text.categoryOther,
+        'category-math': text.categoryMath,
+        'category-bit': text.categoryBit,
+        'category-pointer': text.categoryPointer,
+        'category-struct': text.categoryStruct,
+        'category-memory': text.categoryMemory,
+        'category-file': text.categoryFile
+      };
+      
+      for (const [id, name] of Object.entries(toolboxCategories)) {
+        const category = document.getElementById(id);
+        if (category) {
+          // 查找分类名称元素并更新
+          const categoryName = category.querySelector('.blocklyTreeLabel');
+          if (categoryName) {
+            categoryName.textContent = name;
+          }
+        }
+      }
+      
+      // 更新输出区域
+      const outputDiv = document.getElementById('output');
+      if (outputDiv.textContent.includes('欢迎使用图形化C编译器') || outputDiv.textContent.includes('Welcome to Graphical C Compiler')) {
+        outputDiv.innerHTML = `
+          <div>${text.outputWelcome}</div>
+          <div>${text.outputStep1}</div>
+          <div>${text.outputStep2}</div>
+          <div>${text.outputStep3}</div>
+          <div>${text.outputStep4}</div>
+        `;
+      }
+    }
+    
+    // 添加语言切换事件监听
+    document.getElementById('languageToggle').addEventListener('click', switchLanguage);
+    
+    // 保存GCC路径
+    document.getElementById('saveGccPath').addEventListener('click', function() {
+      const gccPath = document.getElementById('gccPath').value;
+      if (gccPath) {
+        localStorage.setItem('gccPath', gccPath);
+        const text = languageText[currentLanguage];
+        alert(text.gccPathSaved);
+      }
+    });
+    
+    // 加载保存的GCC路径
+    window.addEventListener('load', function() {
+      const savedGccPath = localStorage.getItem('gccPath');
+      if (savedGccPath) {
+        document.getElementById('gccPath').value = savedGccPath;
+      }
+    });
+    
+    // 清空控制台按钮
+    document.getElementById('clearOutput').addEventListener('click', function() {
+      document.getElementById('output').innerHTML = '';
+    });
+    
+    // 示例项目加载功能
+    const examples = {
+      hello: {
+        xml: `
+          <xml xmlns="https://developers.google.com/blockly/xml">
+            <block type="c_main" id="main" x="10" y="10">
+              <statement name="BODY">
+                <block type="c_printf" id="printf" x="0" y="0">
+                  <value name="FORMAT">
+                    <block type="c_string" id="format">
+                      <field name="VALUE">Hello, World!</field>
+                    </block>
+                  </value>
+                </block>
+              </statement>
+            </block>
+          </xml>
+        `,
+        headers: 'stdio.h'
+      },
+      circle: {
+        xml: `
+          <xml xmlns="https://developers.google.com/blockly/xml">
+            <block type="c_main" id="main" x="10" y="10">
+              <statement name="BODY">
+                <block type="c_var_declare" id="declare_r" x="0" y="0">
+                  <field name="TYPE">float</field>
+                  <field name="NAME">r</field>
+                  <value name="VALUE">
+                    <block type="c_number" id="r_value">
+                      <field name="VALUE">3.0</field>
+                    </block>
+                  </value>
+                  <next>
+                    <block type="c_var_declare" id="declare_area" x="0" y="50">
+                      <field name="TYPE">float</field>
+                      <field name="NAME">area</field>
+                      <value name="VALUE">
+                        <block type="c_math_pow" id="area_calc">
+                          <value name="BASE">
+                            <block type="c_math_sqrt" id="pi">
+                              <value name="VALUE">
+                                <block type="c_number" id="pi_value">
+                                  <field name="VALUE">3.14159</field>
+                                </block>
+                              </value>
+                            </block>
+                          </value>
+                          <value name="EXP">
+                            <block type="c_number" id="pow_2">
+                              <field name="VALUE">2</field>
+                            </block>
+                          </value>
+                        </block>
+                      </value>
+                      <next>
+                        <block type="c_printf" id="printf_area" x="0" y="100">
+                          <value name="FORMAT">
+                            <block type="c_string" id="format_area">
+                              <field name="VALUE">圆的面积: %f</field>
+                            </block>
+                          </value>
+                          <value name="ARGS">
+                            <block type="c_var_get" id="get_area">
+                              <field name="NAME">area</field>
+                            </block>
+                          </value>
+                        </block>
+                      </next>
+                    </block>
+                  </next>
+                </block>
+              </statement>
+            </block>
+          </xml>
+        `,
+        headers: 'stdio.h,math.h'
+      },
+      guess: {
+        xml: `
+          <xml xmlns="https://developers.google.com/blockly/xml">
+            <block type="c_main" id="main" x="10" y="10">
+              <statement name="BODY">
+                <block type="c_var_declare" id="declare_secret" x="0" y="0">
+                  <field name="TYPE">int</field>
+                  <field name="NAME">secret</field>
+                  <value name="VALUE">
+                    <block type="c_number" id="secret_value">
+                      <field name="VALUE">42</field>
+                    </block>
+                  </value>
+                  <next>
+                    <block type="c_var_declare" id="declare_guess" x="0" y="50">
+                      <field name="TYPE">int</field>
+                      <field name="NAME">guess</field>
+                      <next>
+                        <block type="c_printf" id="printf_hello" x="0" y="100">
+                          <value name="FORMAT">
+                            <block type="c_string" id="format_hello">
+                              <field name="VALUE">猜数字游戏！请输入一个数字：</field>
+                            </block>
+                          </value>
+                          <next>
+                            <block type="c_scanf" id="scanf_guess" x="0" y="150">
+                              <value name="FORMAT">
+                                <block type="c_string" id="format_scanf">
+                                  <field name="VALUE">%d</field>
+                                </block>
+                              </value>
+                              <value name="VARIABLE">
+                                <block type="c_var_get" id="get_guess">
+                                  <field name="NAME">guess</field>
+                                </block>
+                              </value>
+                              <next>
+                                <block type="c_if" id="if_guess" x="0" y="200">
+                                  <value name="CONDITION">
+                                    <block type="c_compare" id="compare_guess">
+                                      <field name="OPERATOR">EQ</field>
+                                      <value name="A">
+                                        <block type="c_var_get" id="get_guess_2">
+                                          <field name="NAME">guess</field>
+                                        </block>
+                                      </value>
+                                      <value name="B">
+                                        <block type="c_var_get" id="get_secret">
+                                          <field name="NAME">secret</field>
+                                        </block>
+                                      </value>
+                                    </block>
+                                  </value>
+                                  <statement name="DO">
+                                    <block type="c_printf" id="printf_correct" x="0" y="0">
+                                      <value name="FORMAT">
+                                        <block type="c_string" id="format_correct">
+                                          <field name="VALUE">恭喜你，猜对了！</field>
+                                        </block>
+                                      </value>
+                                    </block>
+                                  </statement>
+                                  <next>
+                                    <block type="c_if" id="if_guess_high" x="0" y="50">
+                                      <value name="CONDITION">
+                                        <block type="c_compare" id="compare_guess_high">
+                                          <field name="OPERATOR">GT</field>
+                                          <value name="A">
+                                            <block type="c_var_get" id="get_guess_3">
+                                              <field name="NAME">guess</field>
+                                            </block>
+                                          </value>
+                                          <value name="B">
+                                            <block type="c_var_get" id="get_secret_2">
+                                              <field name="NAME">secret</field>
+                                            </block>
+                                          </value>
+                                        </block>
+                                      </value>
+                                      <statement name="DO">
+                                        <block type="c_printf" id="printf_high" x="0" y="0">
+                                          <value name="FORMAT">
+                                            <block type="c_string" id="format_high">
+                                              <field name="VALUE">猜大了！</field>
+                                            </block>
+                                          </value>
+                                        </block>
+                                      </statement>
+                                      <next>
+                                        <block type="c_printf" id="printf_low" x="0" y="50">
+                                          <value name="FORMAT">
+                                            <block type="c_string" id="format_low">
+                                              <field name="VALUE">猜小了！</field>
+                                            </block>
+                                          </value>
+                                        </block>
+                                      </next>
+                                    </block>
+                                  </next>
+                                </block>
+                              </next>
+                            </block>
+                          </next>
+                        </block>
+                      </next>
+                    </block>
+                  </next>
+                </block>
+              </statement>
+            </block>
+          </xml>
+        `,
+        headers: 'stdio.h'
+      }
+    };
+    
+    // 示例项目选择事件
+    document.getElementById('exampleSelector').addEventListener('change', function() {
+      const exampleName = this.value;
+      if (exampleName) {
+        const example = examples[exampleName];
+        if (example) {
+          // 加载示例项目
+          const xml = Blockly.Xml.textToDom(example.xml);
+          Blockly.Xml.domToWorkspace(xml, workspace);
+          
+          // 设置对应的头文件
+          document.getElementById('headerSelector').value = example.headers;
+          
+          // 清空选择
+          this.value = '';
+        }
+      }
+    });
+  </script>
+</body>
+</html>
